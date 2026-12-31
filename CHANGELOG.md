@@ -2,6 +2,15 @@
 
 ## Sin publicar
 
+### Las restas en grises conservan los decimales
+
+`gray_gradient`, `gray_tophat` y `gray_blackhat` convertian a `int32` antes de
+restar: con una imagen flotante, 3.9 menos 1.2 daba 2.0 en vez de 2.7, y una imagen
+normalizada a 0.0-1.0 salia casi toda en cero. Ahora restan en el dtype de la
+entrada. Los enteros de 8 y 16 bits dan lo mismo que antes, igual que `int32`
+mientras la diferencia quepa en el. Los enteros que no cabian en `int32` tambien
+quedan corregidos.
+
 ### Leer y escribir archivos LiDAR (LAS)
 
 **`vispyx.lidar` es un subpaquete nuevo para nubes de puntos LAS, escrito desde
