@@ -2,14 +2,15 @@
 
 ## Sin publicar
 
-### Leer el header de archivos LiDAR (LAS)
+### Leer archivos LiDAR (LAS)
 
 **`vispyx.lidar` es un subpaquete nuevo para nubes de puntos LAS, escrito desde
 cero: ninguna libreria que entienda LAS interviene, tampoco en los tests.**
 
-Por ahora trae `lidar.read_header(path)`, que lee el header y los VLRs de un LAS
-1.2 con formato de punto 0 a 3 sin cargar los puntos. Todo archivo invalido lanza
-`ValueError`. Ver `docs/lidar.md`.
+Lee LAS 1.2 con formato de punto 0 a 3. `lidar.read_header(path)` da el header y
+los VLRs sin cargar los puntos; `lidar.read(path)` da la nube completa, con las
+coordenadas reales y cada atributo como arreglos de NumPy de solo lectura. Todo
+archivo invalido lanza `ValueError`. Ver `docs/lidar.md`.
 
 Nada de lo anterior cambia: `import vispyx` no carga el subpaquete, y no hay
 simbolos nuevos en la raiz ni dependencias nuevas.

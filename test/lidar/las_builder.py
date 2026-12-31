@@ -65,3 +65,39 @@ def build_las(vlrs=(), extra_header=b"", padding=b"", points=b"", **fields):
         value = values[name]
         struct.pack_into("<" + code, header, offset, *(value if isinstance(value, tuple) else (value,)))
     return bytes(header) + body + points
+
+
+POINT_LENGTHS = {0: 20, 1: 28, 2: 26, 3: 34}
+
+POINT_DEFAULTS = {
+    "X": 1, "Y": 2, "Z": 3, "intensity": 4, "return_byte": 5, "classification_byte": 6,
+    "scan_angle_rank": 7, "user_data": 8, "point_source_id": 9,
+    "gps_time": 10.5, "red": 11, "green": 12, "blue": 13,
+}
+
+
+def build_point(point_format, extra=b"", **fields):
+    """Un registro de punto, con cada campo en el offset que fija su formato."""
+    values = dict(POINT_DEFAULTS, **fields)
+    assert set(values) == set(POINT_DEFAULTS), fields
+    layout = {
+        "X": (0, "i"), "Y": (4, "i"), "Z": (8, "i"), "intensity": (12, "H"),
+        "return_byte": (14, "B"), "classification_byte": (15, "B"),
+        "scan_angle_rank": (16, "b"), "user_data": (17, "B"), "point_source_id": (18, "H"),
+    }
+    if point_format in (1, 3):
+        layout["gps_time"] = (20, "d")
+    if point_format in (2, 3):
+        color = 20 if point_format == 2 else 28
+        layout.update(red=(color, "H"), green=(color + 2, "H"), blue=(color + 4, "H"))
+    record = bytearray(POINT_LENGTHS[point_format])
+    for name, (offset, code) in layout.items():
+        struct.pack_into("<" + code, record, offset, values[name])
+    return bytes(record) + extra
+
+
+def build_cloud(point_format, points, **fields):
+    """Un LAS con esos registros de punto y un header que los describe."""
+    fields.setdefault("point_count", len(points))
+    fields.setdefault("point_record_length", len(points[0]) if points else POINT_LENGTHS[point_format])
+    return build_las(point_format=point_format, points=b"".join(points), **fields)

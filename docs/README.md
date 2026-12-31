@@ -9,7 +9,7 @@
 | [system_usage.md](./system_usage.md) | Guía integral: instalación, modelo mental, pipeline completo, rendimiento y trampas |
 | [api_reference.md](./api_reference.md) | Los 28 símbolos públicos: firmas, contratos, dtypes y catálogo de errores |
 | [cli_reference.md](./cli_reference.md) | El comando `vispyx`: 21 métodos, todas las flags, códigos de salida |
-| [lidar.md](./lidar.md) | `vispyx.lidar`: leer el header de archivos LiDAR `.las` |
+| [lidar.md](./lidar.md) | `vispyx.lidar`: leer archivos LiDAR `.las` |
 
 ## Para entender la morfología
 
