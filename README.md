@@ -19,12 +19,12 @@
 - morfología binaria `vpx_*`
 - morfología grayscale `gray_*`
 - kernels estructurantes reutilizables
-- nubes de puntos LiDAR en LAS 1.2, y su mapa de alturas, con `vispyx.lidar`
+- nubes de puntos LiDAR en LAS 1.2 y LAZ, y su mapa de alturas, con `vispyx.lidar`
 - CLI para experimentación y pipelines rápidos
 
 ## Estado del Proyecto
 
-Versión actual: `0.6.0`  
+Versión actual: `0.7.0`  
 Estado: `alpha`  
 Enfoque actual: consolidación del core morfológico, API pública y empaquetado.
 
@@ -72,7 +72,7 @@ clean_mask = vpx_open(binary, kernel=kernel_disk(1), iterations=1)
 ```python
 from vispyx import gray_tophat, kernel_square, lidar
 
-nube = lidar.read("nube.las")
+nube = lidar.read("nube.laz")   # o .las
 alturas = lidar.fill_gaps(lidar.height_map(nube, cell_size=1.0))
 sobre_el_suelo = gray_tophat(alturas, kernel_square(21))
 ```

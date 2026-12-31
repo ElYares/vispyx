@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.7.0
+
+**`vispyx.lidar` lee archivos LAZ.** `lidar.read()` y `lidar.read_header()` abren un
+`.laz` igual que un `.las` y devuelven lo mismo. El descompresor esta escrito desde
+cero, en Python como referencia y en Rust para velocidad, con resultado identico byte
+a byte.
+
+- Lee LAS 1.2 con formato de punto 0 o 1, comprimido por bloques de tamano fijo
+  (POINT10 v2 y GPSTIME11 v2). Otra compresion lanza `ValueError` y dice cual es
+- El header devuelto es el que tendria el archivo sin comprimir, asi que
+  `lidar.write()` guarda un LAS normal. No se escribe LAZ
+- Un archivo truncado o danado lanza `ValueError` con el bloque que falla
+- Validado con un tile publico del USGS: 13 795 551 puntos en 276 bloques. Minimos,
+  maximos y puntos por retorno coinciden con su header. Se lee en 7 s con Rust; solo
+  con Python son cerca de cinco minutos
+
+`vispyx-native` pasa a `0.2.0`, con la funcion `laz_chunk`. Con una version anterior
+todo sigue funcionando, y los LAZ se leen con Python.
+
+Cambia un mensaje: un LAZ ya no falla con `compressed LAZ files are not supported`.
+Leer `.las` da lo mismo que antes. Suite de 1275 a 1405 tests con el nativo; 720 pasan
+y 66 se saltan sin el.
+
 ## 0.6.0
 
 **vispyx lee, modifica y guarda nubes de puntos LiDAR, y las convierte en imagenes

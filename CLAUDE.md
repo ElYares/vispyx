@@ -1,7 +1,7 @@
 # vispyx
 
 Paquete Python de procesamiento de imágenes con un núcleo de morfología
-matemática **implementado desde cero**. Versión `0.6.0`, estado alpha. Trae un
+matemática **implementado desde cero**. Versión `0.7.0`, estado alpha. Trae un
 backend opcional en Rust (`native/`, distribución aparte `vispyx-native`) que
 acelera las 19 operaciones con resultados idénticos bit a bit.
 
@@ -26,11 +26,12 @@ vispyx/
 ├── preprocessing.py         apply_clahe (OpenCV)
 ├── segmentation.py          segment_otsu (skimage)
 ├── utils.py                 read_grayscale, show_image
-├── lidar/                   nubes de puntos LAS 1.2; no lo carga `import vispyx`
+├── lidar/                   nubes de puntos LAS 1.2 y LAZ; no lo carga `import vispyx`
 ├── cli.py                   comando `vispyx`, 21 métodos
 ├── __main__.py              `python -m vispyx`
 └── __init__.py              superficie pública, 28 símbolos
-native/src/lib.rs            el backend en Rust: 3 funciones, sin validación
+native/src/lib.rs            el backend en Rust: morfología, sin validación
+native/src/laz.rs            el gemelo en Rust de `_laz_coder.py` y `_laz_items.py`
 .github/workflows/ci.yml     suite en los dos motores, wheels, publicación
 ```
 
@@ -43,7 +44,7 @@ coincidir con ellos bit a bit, y `test/test_backend_parity.py` lo exige.
 ```bash
 VIRTUAL_ENV=.venv uv pip install -e '.[dev]'    # el .venv es de uv, no trae pip
 cd native && maturin develop --release && cd ..  # el nativo, opcional
-pytest -q            # 1275 con el nativo; sin él, 648 pasan y 6 se saltan
+pytest -q            # 1405 con el nativo; sin él, 720 pasan y 66 se saltan
 VISPYX_BACKEND=python pytest -q                  # la referencia, con el nativo puesto
 vispyx --help
 python native/bench.py                           # Python contra Rust
@@ -76,6 +77,11 @@ el `.so` instalado, no contra el fuente.
   los tests. `test/lidar/las_builder.py` arma los archivos y no importa vispyx
 - `_header.py`, `_formats.py` y `_bits.py` solo interpretan bytes; `_io.py` es lo
   único que toca disco. API y errores en `docs/lidar.md`
+- **LAZ se valida con el tile real del USGS**, no solo con `laz_builder.py`: si
+  malentendemos el formato, el compresor de los tests repite el mismo error. Tras
+  tocar `_laz*.py` o `laz.rs`, correr los tests con `VISPYX_LAZ_TILE` (ver
+  `docs/lidar.md`)
+- Las constantes y redondeos de `_laz_coder.py` son parte del formato, no ajustes
 - Un límite de tamaño se prueba con `monkeypatch` sobre la constante, nunca con el
   valor real: si la comprobación falla, el test llena la memoria
 

@@ -159,7 +159,7 @@ def test_points_are_never_loaded(tmp_path, offset_to_points):
     ({"version_minor": 4}, r"unsupported LAS version 1\.4; expected 1\.2"),
     ({"version_major": 2}, r"unsupported LAS version 2\.2; expected 1\.2"),
     ({"point_format": 4}, r"unsupported point format 4; expected 0, 1, 2 or 3"),
-    ({"point_format": 0x83}, r"compressed LAZ files are not supported"),
+    ({"point_format": 0x83}, r"invalid LAZ file: it has no laszip VLR"),
     ({"header_size": 226}, r"invalid header size 226; expected at least 227"),
     ({"offset_to_points": 226}, r"invalid offset to point data 226: it falls inside the 227-byte header"),
     ({"offset_to_points": 228}, r"invalid offset to point data 228: the file has only 227 bytes"),

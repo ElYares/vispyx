@@ -9,9 +9,10 @@ pip install -e .[dev]
 pytest -q
 ```
 
-Estado verificado en 0.6.0: **648 pasan y 6 se saltan, ~8 s** sin el backend
-nativo, y **1275 tests, ~15 s** con él instalado (se suman los 622 de paridad y
-los del CLI que miden `--backend`). La suite pasa entera en los dos modos:
+Estado verificado en 0.7.0: **720 pasan y 66 se saltan, ~18 s** sin el backend
+nativo, y **1405 tests, ~27 s** con él instalado (se suman los 622 de paridad,
+los de LAZ en Rust y los del CLI que miden `--backend`). Otros dos se saltan siempre
+salvo con `VISPYX_LAZ_TILE`: leen el tile real de [lidar.md](./lidar.md). La suite pasa entera en los dos modos:
 `VISPYX_BACKEND=python pytest -q` y `VISPYX_BACKEND=rust pytest -q`; ver
 [native_backend.md](./native_backend.md). El CI corre las tres combinaciones
 en cada push: sin nativo, y con nativo en los dos motores. (Python 3.13.13, numpy
@@ -47,6 +48,7 @@ esas dependencias **ningún** archivo de test llega siquiera a colectarse.
 | `lidar/test_bits.py` | 60 | los ocho campos de bits, con los 256 valores de cada byte: leerlos, asignarlos sin tocar los vecinos, y rechazar lo que no cabe |
 | `lidar/test_write.py` | 43 | guardar nubes LAS: ida y vuelta byte a byte, coordenadas nuevas, filtrado, y que un fallo a la mitad deje intacto el destino |
 | `lidar/test_raster.py` | 26 | el mapa de alturas y el relleno de huecos, con valores hechos a mano, y que `gray_open` separe un edificio del suelo |
+| `lidar/test_laz.py` | 132 | leer LAZ con los dos motores: igual que su gemelo LAS, 800 puntos reales del USGS, datos dañados con el mismo resultado en Python y Rust, compresiones no soportadas y truncados en cada byte. `lidar/laz_builder.py` comprime los archivos y no importa nada de `vispyx` |
 | `test_backend_parity.py` | 622 | paridad exacta entre los dos motores: binario, grayscale, Zhang-Suen y van Herk, los ocho dtypes enteros, y que el GIL se suelte; se salta si el nativo no está instalado, salvo con `VISPYX_BACKEND=rust`, donde falla |
 
 ## Qué se verifica de verdad
@@ -91,7 +93,7 @@ Lo que sí queda amarrado:
 - Toda entrada inválida produce `ValueError`, nunca `TypeError` ni `assert`.
 - `vispyx.morphology` debe seguir funcionando como import path: los tests del
   núcleo importan desde la fachada, no desde `morphology_binary`.
-- `vispyx.__version__ == "0.6.0"` está clavado en un test: **subir la versión
+- `vispyx.__version__ == "0.7.0"` está clavado en un test: **subir la versión
   rompe la suite si no se actualiza también ahí**.
 
 ## Lo que cubre `test_cli_main.py`
