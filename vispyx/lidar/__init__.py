@@ -8,5 +8,15 @@ carga; se pide con `from vispyx import lidar`.
 from vispyx.lidar._data import LasData
 from vispyx.lidar._header import LasHeader, Vlr
 from vispyx.lidar._io import read, read_header, write
+from vispyx.lidar._raster import fill_gaps, height_map
 
-__all__ = ["LasData", "LasHeader", "Vlr", "read", "read_header", "write"]
+__all__ = [
+    "LasData",
+    "LasHeader",
+    "Vlr",
+    "fill_gaps",
+    "height_map",
+    "read",
+    "read_header",
+    "write",
+]

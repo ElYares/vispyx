@@ -23,6 +23,9 @@ valores que LAS empaca en bits (clase, numero de retorno, banderas) salen
 separados y se pueden asignar, igual que las coordenadas. `nube[mascara]` filtra y
 `lidar.write(path, nube)` guarda: un archivo leido y guardado sin cambios sale
 identico byte a byte. Todo archivo o valor invalido lanza `ValueError`.
+`lidar.height_map(nube, cell_size)` convierte los puntos en una imagen 2D de
+alturas y `lidar.fill_gaps(imagen)` rellena las celdas sin puntos, para poder usar
+`gray_open` y las demas operaciones.
 Ver `docs/lidar.md`.
 
 Nada de lo anterior cambia: `import vispyx` no carga el subpaquete, y no hay

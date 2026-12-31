@@ -97,6 +97,40 @@ Guarda la nube, y reemplaza el archivo si ya existe.
   máximos quedan en 0
 - Si la escritura falla, el archivo que hubiera en `path` queda intacto
 
+## De puntos a imagen
+
+```python
+from vispyx import gray_open, kernel_square, lidar
+
+nube = lidar.read("nube.las")
+alturas = lidar.fill_gaps(lidar.height_map(nube, cell_size=1.0))
+
+suelo = gray_open(alturas, kernel_square(21))
+sobre_el_suelo = alturas - suelo      # edificios y árboles; igual que gray_tophat
+```
+
+El kernel tiene que ser más ancho que el edificio más ancho, medido en celdas. En
+terreno inclinado, un kernel grande también recorta el suelo.
+
+Las operaciones `gray_*` conservan los decimales, pero con `float64` corren en
+Python y no en Rust, así que un mapa grande tarda.
+
+### `height_map(nube, cell_size, statistic="max")`
+
+Devuelve un arreglo 2D `float64` con una altura por celda; las celdas sin puntos
+valen `NaN`. `cell_size` va en la unidad de las coordenadas. `"max"` guarda el
+punto más alto de cada celda y `"min"` el más bajo.
+
+El norte queda arriba. Un punto cae en la fila `(y_max - y) // cell_size` y la
+columna `(x - x_min) // cell_size`, con los límites de esa misma nube.
+
+### `fill_gaps(imagen)`
+
+Rellena cada `NaN` con el promedio de sus vecinas, por capas desde los bordes del
+hueco. Hace falta antes de la morfología, porque un solo `NaN` contagia a todo su
+vecindario. Lo rellenado es una estimación: si el mapa tiene muchos huecos,
+conviene un `cell_size` mayor.
+
 ## Errores
 
 Los de `read_header` valen también para `read`. El resto, desde
@@ -125,3 +159,8 @@ Los de `read_header` valen también para `read`. El resto, desde
 | Se indexa la nube con otra cosa | `ValueError`: `a cloud is indexed with ...` |
 | La máscara mide otra cosa, o la posición no existe | `IndexError` |
 | No se puede escribir en la carpeta | `OSError` |
+| `cell_size` no es un número positivo | `ValueError`: `cell_size must be a positive number, ...` |
+| `statistic` distinto de `"max"` y `"min"` | `ValueError`: `statistic must be 'max' or 'min', ...` |
+| Nube sin puntos, o con coordenadas no finitas | `ValueError`: `cloud must not be empty` / `cloud coordinates must be finite` |
+| El mapa tendría más de 100 millones de celdas | `ValueError`: `height map would have ...` |
+| `fill_gaps` recibe una imagen toda vacía | `ValueError`: `image has no values to fill from` |
