@@ -73,13 +73,13 @@ erosiones y luego n dilataciones*, no *n aperturas*.
 
 ### `gray_gradient(image, kernel=None, iterations=1)`
 
-```python
-gradient = (dilated.astype(np.int32) - eroded.astype(np.int32)).clip(min=0)
-return gradient.astype(img.dtype, copy=False)
-```
+`gray_dilate(image) - gray_erode(image)`. Realce de bordes: mide el rango local de
+intensidad.
 
-Realce de bordes: mide el rango local de intensidad. El cálculo intermedio va en
-`int32` para no desbordar `uint8`.
+La resta de las tres operaciones de este bloque corre en el dtype de la entrada,
+así que los flotantes conservan sus decimales, y un `NaN` sale como `NaN`. Donde
+daría negativo queda en 0, y por eso un `uint8` no se desborda. Hasta `0.5.0`
+pasaba por `int32` y truncaba: 3.9 menos 1.2 daba 2.0.
 
 ### `gray_tophat(image, kernel=None, iterations=1)`
 
@@ -99,7 +99,7 @@ apertura lo captura y la resta lo elimina.
 | dtype de salida | siempre `uint8` `{0,255}` | el de la entrada |
 | Operaciones disponibles | 12 | 7 |
 | `boundary`, `hitmiss`, `reconstruct`, `skeletonize`, `thin` | sí | **no existen** |
-| Cast intermedio en las restas | `int16` | `int32` |
+| Cast intermedio en las restas | `int16` | ninguno |
 
 ## Sobre el dtype de salida
 

@@ -35,7 +35,7 @@ esas dependencias **ningún** archivo de test llega siquiera a colectarse.
 | `test_cli_main.py` | 93 | el parser: flags, patrones, guardado y códigos de salida, incluidas `--backend`, `--time` y `--compare`, que un error de dominio salga con código 2 sin traceback, y que el CLI corra sin display |
 | `test_edge_cases.py` | 35 | entradas degeneradas y los caminos que nadie recorría |
 | `test_segmentation.py` | 8 | `segment_otsu`: el umbral, el puente y su validación |
-| `test_morphology.py` | 47 | el núcleo algorítmico, binario y grayscale |
+| `test_morphology.py` | 55 | el núcleo algorítmico, binario y grayscale |
 | `test_reference_scipy.py` | 29 | diferencial contra la implementación de referencia en SciPy |
 | `test_utils.py` | 10 | el lector de imágenes y `show_image` |
 | `test_public_api.py` | 8 | cableado de la superficie pública y versión |

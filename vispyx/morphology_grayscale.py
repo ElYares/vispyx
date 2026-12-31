@@ -5,6 +5,18 @@ import numpy as np
 from vispyx.morphology_common import apply_grayscale_operation, validate_grayscale_image
 
 
+def _subtract(upper, lower):
+    """
+    Subtract two images of the same dtype, leaving 0 where the result is negative.
+
+    The subtraction runs in the dtype of the images, so floats keep their
+    decimals. Unsigned integers cannot wrap around, because the pixels where
+    `upper < lower` are never subtracted. NaN is not below anything, so it is
+    subtracted and stays NaN.
+    """
+    return np.subtract(upper, lower, out=np.zeros_like(upper), where=~(upper < lower))
+
+
 def gray_erode(image, kernel=None, iterations=1):
     """Apply grayscale erosion using the minimum value under the active kernel."""
     return apply_grayscale_operation(
@@ -44,21 +56,18 @@ def gray_gradient(image, kernel=None, iterations=1):
     img = validate_grayscale_image(image)
     dilated = gray_dilate(img, kernel, iterations)
     eroded = gray_erode(img, kernel, iterations)
-    gradient = (dilated.astype(np.int32) - eroded.astype(np.int32)).clip(min=0)
-    return gradient.astype(img.dtype, copy=False)
+    return _subtract(dilated, eroded)
 
 
 def gray_tophat(image, kernel=None, iterations=1):
     """Compute the grayscale white top-hat transform (image - opening)."""
     img = validate_grayscale_image(image)
     opened = gray_open(img, kernel, iterations)
-    top_hat = (img.astype(np.int32) - opened.astype(np.int32)).clip(min=0)
-    return top_hat.astype(img.dtype, copy=False)
+    return _subtract(img, opened)
 
 
 def gray_blackhat(image, kernel=None, iterations=1):
     """Compute the grayscale black-hat transform (closing - image)."""
     img = validate_grayscale_image(image)
     closed = gray_close(img, kernel, iterations)
-    black_hat = (closed.astype(np.int32) - img.astype(np.int32)).clip(min=0)
-    return black_hat.astype(img.dtype, copy=False)
+    return _subtract(closed, img)
