@@ -1,6 +1,16 @@
 # Changelog
 
-## Sin publicar
+## 0.6.0
+
+**vispyx lee, modifica y guarda nubes de puntos LiDAR, y las convierte en imagenes
+de alturas.** Es un subpaquete aparte, `vispyx.lidar`, escrito desde cero.
+
+Cambia un resultado de antes: `gray_gradient`, `gray_tophat` y `gray_blackhat` ya no
+truncan las imagenes flotantes. Con `uint8` y `uint16` no cambia nada.
+
+Suite de 1079 a 1275 tests con el nativo instalado; 648 pasan y 6 se saltan sin el.
+`vispyx-native` no cambia: sigue en `0.1.0`. El CI pide `ubuntu-24.04` y `macos-15`,
+porque `ubuntu-latest` ya no trae Python 3.9 y `macos-14` ya no existe.
 
 ### Las restas en grises conservan los decimales
 
@@ -16,8 +26,8 @@ quedan corregidos.
 **`vispyx.lidar` es un subpaquete nuevo para nubes de puntos LAS, escrito desde
 cero: ninguna libreria que entienda LAS interviene, tampoco en los tests.**
 
-Lee y escribe LAS 1.2 con formato de punto 0 a 3. `lidar.read_header(path)` da el header y
-los VLRs sin cargar los puntos; `lidar.read(path)` da la nube completa, con las
+Lee y escribe LAS 1.2 con formato de punto 0 a 3. `lidar.read_header(path)` da el
+header y los VLRs sin cargar los puntos; `lidar.read(path)` da la nube completa, con las
 coordenadas reales y cada atributo como arreglos de NumPy de solo lectura. Los
 valores que LAS empaca en bits (clase, numero de retorno, banderas) salen
 separados y se pueden asignar, igual que las coordenadas. `nube[mascara]` filtra y
@@ -25,10 +35,9 @@ separados y se pueden asignar, igual que las coordenadas. `nube[mascara]` filtra
 identico byte a byte. Todo archivo o valor invalido lanza `ValueError`.
 `lidar.height_map(nube, cell_size)` convierte los puntos en una imagen 2D de
 alturas y `lidar.fill_gaps(imagen)` rellena las celdas sin puntos, para poder usar
-`gray_open` y las demas operaciones.
-Ver `docs/lidar.md`.
+`gray_open` y las demas operaciones. Ver `docs/lidar.md`.
 
-Nada de lo anterior cambia: `import vispyx` no carga el subpaquete, y no hay
+Agregarlo no cambia nada de lo que habia: `import vispyx` no carga el subpaquete, y no hay
 simbolos nuevos en la raiz ni dependencias nuevas.
 
 ## 0.5.0
