@@ -1,6 +1,6 @@
 # Documentación de vispyx
 
-Índice de la documentación interna. `vispyx` `0.6.0`.
+Índice de la documentación interna. `vispyx` `0.7.0`.
 
 ## Para usar el paquete
 
@@ -9,7 +9,7 @@
 | [system_usage.md](./system_usage.md) | Guía integral: instalación, modelo mental, pipeline completo, rendimiento y trampas |
 | [api_reference.md](./api_reference.md) | Los 28 símbolos públicos: firmas, contratos, dtypes y catálogo de errores |
 | [cli_reference.md](./cli_reference.md) | El comando `vispyx`: 21 métodos, todas las flags, códigos de salida |
-| [lidar.md](./lidar.md) | `vispyx.lidar`: leer y escribir archivos LiDAR `.las` |
+| [lidar.md](./lidar.md) | `vispyx.lidar`: leer y escribir archivos LiDAR `.las`, y leer `.laz` |
 
 ## Para entender la morfología
 

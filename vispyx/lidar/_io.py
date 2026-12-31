@@ -15,37 +15,50 @@ from vispyx.lidar._header import (
     pack_header,
     parse_header,
 )
+from vispyx.lidar._laz import read_compressed_records, split_compression
 
 
 def read_header(path):
     """
-    Lee el header y los VLRs de un archivo LAS 1.2, sin cargar los puntos.
+    Lee el header y los VLRs de un archivo LAS 1.2 o LAZ, sin cargar los puntos.
 
     Como los puntos no se leen, un archivo con los puntos truncados no falla aquí.
 
-    :param path: Ruta del archivo `.las`.
+    De un LAZ se devuelve el header que tendría en LAS: sin la marca de compresión
+    ni el VLR de laszip, y con `offset_to_points` corregido.
+
+    :param path: Ruta del archivo `.las` o `.laz`. Decide el contenido, no el nombre.
     :raises FileNotFoundError: si no hay ningún archivo en `path`.
     :raises ValueError: si el archivo no es un LAS 1.2 válido con formato de
-        punto 0, 1, 2 o 3.
+        punto 0, 1, 2 o 3, o un LAZ con formato 0 o 1.
     :return: `LasHeader`.
     """
     with open(path, "rb") as file:
-        return _read_header(file)
+        header, _ = _read_header(file)
+        return header
 
 
 def read(path):
     """
-    Lee un archivo LAS 1.2 completo.
+    Lee un archivo LAS 1.2 o LAZ completo.
 
-    :param path: Ruta del archivo `.las`.
+    Descomprimir un LAZ solo con Python es lento, alrededor de un segundo por cada
+    50 000 puntos; `vispyx-native` lo acelera.
+
+    :param path: Ruta del archivo `.las` o `.laz`. Decide el contenido, no el nombre.
     :raises FileNotFoundError: si no hay ningún archivo en `path`.
     :raises ValueError: si `read_header` lo rechazaría, si los registros son más
         cortos que su formato, o si faltan puntos.
     :return: `LasData`.
     """
     with open(path, "rb") as file:
-        header = _read_header(file)
-        records = _read_records(file, header)
+        header, laz = _read_header(file)
+        dtype = record_dtype(header.point_format, header.point_record_length)
+        size = os.fstat(file.fileno()).st_size
+        if laz is not None:
+            # Lo que sigue a los puntos es la tabla de bloques: no se conserva.
+            return LasData(header, read_compressed_records(file, size, header, laz, dtype))
+        records = _read_records(file, size, header, dtype)
         return LasData(header, records, trailing=file.read())
 
 
@@ -83,21 +96,25 @@ def write(path, las):
 
 
 def _read_header(file):
-    """Deja el archivo posicionado en el primer punto."""
+    """
+    Deja el archivo posicionado al final del header y sus VLRs.
+
+    :return: El `LasHeader`, y el `LazLayout` si los puntos están comprimidos.
+    """
     data = file.read(HEADER_SIZE)
     check_fixed_header(data)
     # Se lee solo hasta donde empiezan los puntos. Si el offset es menor que el
     # propio header, `parse_header` lo rechaza.
     remaining = max(0, offset_to_points(data) - HEADER_SIZE)
     data += file.read(remaining)
-    return parse_header(data)
+    header, compressed = parse_header(data)
+    return split_compression(header) if compressed else (header, None)
 
 
-def _read_records(file, header):
-    dtype = record_dtype(header.point_format, header.point_record_length)
+def _read_records(file, file_size, header, dtype):
     # El conteo lo declara el archivo y puede mentir: se compara con lo que hay en
     # disco antes de pedir memoria.
-    available = (os.fstat(file.fileno()).st_size - header.offset_to_points) // dtype.itemsize
+    available = (file_size - header.offset_to_points) // dtype.itemsize
     if available < header.point_count:
         raise ValueError(
             f"truncated point data: expected {header.point_count} points, found {available}"

@@ -153,7 +153,8 @@ def parse_header(data):
     :param data: Los bytes del archivo desde el inicio hasta el primer punto. Si
         son menos de los que declara el header, el archivo está truncado.
     :raises ValueError: si los bytes no forman un header LAS 1.2 soportado.
-    :return: `LasHeader`.
+    :return: El `LasHeader`, y si los puntos están comprimidos. En ese caso el
+        header todavía incluye el VLR de la compresión.
     """
     check_fixed_header(data)
     (
@@ -169,7 +170,11 @@ def parse_header(data):
     maxs = tuple(numbers[11:17:2])
     mins = tuple(numbers[12:17:2])
 
-    _check_point_format(point_format)
+    # La compresión no es otro formato: es una marca encima del formato de punto.
+    compressed = bool(point_format & LAZ_FLAG)
+    point_format &= ~LAZ_FLAG
+    if point_format not in SUPPORTED_POINT_FORMATS:
+        raise ValueError(f"unsupported point format {point_format}; expected 0, 1, 2 or 3")
     if header_size < HEADER_SIZE:
         raise ValueError(f"invalid header size {header_size}; expected at least {HEADER_SIZE}")
     if points_start < header_size:
@@ -183,7 +188,7 @@ def parse_header(data):
         )
 
     vlrs, vlrs_end = _parse_vlrs(data, header_size, points_start, vlr_count)
-    return LasHeader(
+    header = LasHeader(
         file_source_id=file_source_id,
         global_encoding=global_encoding,
         project_id=project_id,
@@ -206,13 +211,14 @@ def parse_header(data):
         extra_header=data[HEADER_SIZE:header_size],
         vlr_padding=data[vlrs_end:points_start],
     )
+    return header, compressed
 
 
 def pack_header(header):
     """
     Los bytes del header y de todo lo que va antes del primer punto.
 
-    Es la inversa exacta de `parse_header`.
+    Es la inversa exacta de `parse_header`, siempre sin comprimir.
     """
     # El archivo alterna máximo y mínimo por eje, y el máximo va primero.
     bounds = [value for pair in zip(header.maxs, header.mins) for value in pair]
@@ -231,13 +237,6 @@ def pack_header(header):
         for vlr in header.vlrs
     ]
     return b"".join([fixed, header.extra_header, *vlrs, header.vlr_padding])
-
-
-def _check_point_format(point_format):
-    if point_format & LAZ_FLAG:
-        raise ValueError("compressed LAZ files are not supported")
-    if point_format not in SUPPORTED_POINT_FORMATS:
-        raise ValueError(f"unsupported point format {point_format}; expected 0, 1, 2 or 3")
 
 
 def _parse_vlrs(data, start, end, count):

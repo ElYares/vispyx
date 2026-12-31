@@ -1,6 +1,6 @@
 # vispyx-native
 
-Backend opcional en Rust para el motor de morfología binaria de
+Backend opcional en Rust para la morfología y la lectura de LAZ de
 [`vispyx`](https://github.com/ElYares/vispyx).
 
 No es un reemplazo del núcleo. `vispyx` sigue siendo un paquete puro de Python
@@ -19,7 +19,8 @@ bit a bit**. Si no está instalado, `vispyx` funciona igual, solo más lento.
 | `gray_*` con dtype flotante | Python, a propósito: `Ord` no cubre `NaN` |
 | `vpx_skeletonize`, `vpx_thin` | Rust, motor propio (Zhang-Suen) |
 
-Las 19 operaciones, con cinco funciones nativas.
+Las 19 operaciones, con cinco funciones nativas. Además, `laz_chunk` descomprime
+los bloques de los archivos LiDAR `.laz` que lee `vispyx.lidar`.
 
 ## Instalación
 

@@ -150,7 +150,7 @@ donde el usuario puede hacer algo al respecto.
 
 ```bash
 $ vispyx --version
-vispyx 0.6.0 (backend: rust, vispyx-native 0.1.0)
+vispyx 0.7.0 (backend: rust, vispyx-native 0.2.0)
 ```
 
 `--backend {auto,python,rust}` elige el motor para esa invocación y tiene
@@ -187,6 +187,11 @@ Los detalles están en [cli_reference.md](./cli_reference.md).
 | `gray_*` con dtype flotante | Python, a propósito |
 | `vpx_skeletonize`, `vpx_thin` | Rust, motor propio |
 
+Fuera de la morfología, `laz_chunk` descomprime los bloques de los archivos LAZ
+(`native/src/laz.rs`, desde la 0.2.0): 0.025 s por bloque de 50 000 puntos contra
+1.1 s en Python. Con un nativo anterior, `vispyx.lidar` usa Python. Ver
+[lidar.md](./lidar.md).
+
 **Las 19 operaciones**, con cinco funciones nativas. Las trece compuestas
 no necesitaron una sola línea: ya estaban escritas como composición explícita de
 erosión y dilatación, y heredaron la aceleración completa. Es el dividendo de
@@ -194,7 +199,7 @@ que ni `morphology_binary.py` ni `morphology_grayscale.py` repitieran el motor.
 
 ### Hilos: el nativo suelta el GIL
 
-Las tres funciones nativas sueltan el GIL durante el cálculo (`py.detach`). Solo
+Las funciones nativas que calculan sueltan el GIL durante el cálculo (`py.detach`). Solo
 lo retienen para copiar la entrada fuera de NumPy y para construir el arreglo de
 salida. Varias imágenes procesadas en hilos corren de verdad en paralelo:
 

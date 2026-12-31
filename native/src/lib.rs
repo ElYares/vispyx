@@ -1,4 +1,4 @@
-//! Rust backend for the vispyx binary morphology engine.
+//! Rust backend for vispyx: the morphology engine, and LAZ decompression ([`laz`]).
 //!
 //! This crate contains no validation and no policy. It receives arrays that
 //! `vispyx.morphology_common` has already validated and normalized, and it
@@ -21,7 +21,9 @@
 //! several threads can run native operations at once. Only copying the input
 //! out of NumPy and building the output array hold it.
 
-use numpy::{IntoPyArray, PyArray2, PyReadonlyArray2};
+mod laz;
+
+use numpy::{IntoPyArray, PyArray1, PyArray2, PyReadonlyArray2};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
@@ -588,6 +590,18 @@ fn zhang_suen<'py>(
     Ok(result.into_pyarray(py))
 }
 
+/// Decompress one LAZ block. See `vispyx.lidar._laz_items.decode_chunk`.
+#[pyfunction]
+fn laz_chunk<'py>(
+    py: Python<'py>,
+    data: &[u8],
+    count: usize,
+    has_gps_time: bool,
+) -> (Bound<'py, PyArray1<u8>>, usize) {
+    let (records, used) = py.detach(|| laz::decode_chunk(data, count, has_gps_time));
+    (records.into_pyarray(py), used)
+}
+
 /// Binary operations this build can handle. The Python side falls back for the rest.
 #[pyfunction]
 fn supported_ops() -> Vec<&'static str> {
@@ -608,6 +622,7 @@ fn vispyx_native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(binary_op, module)?)?;
     module.add_function(wrap_pyfunction!(grayscale_op, module)?)?;
     module.add_function(wrap_pyfunction!(zhang_suen, module)?)?;
+    module.add_function(wrap_pyfunction!(laz_chunk, module)?)?;
     module.add_function(wrap_pyfunction!(supported_ops, module)?)?;
     module.add_function(wrap_pyfunction!(supported_grayscale_dtypes, module)?)?;
     Ok(())
