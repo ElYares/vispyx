@@ -16,7 +16,8 @@ jobs:
   # los bucles de Python, que son la implementacion de referencia.
   test-python:
     name: tests sin nativo (py${{ matrix.python }})
-    runs-on: ubuntu-latest
+    # Fijo y no `ubuntu-latest`: desde Ubuntu 26.04 no hay Python 3.9.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -65,11 +66,11 @@ jobs:
       matrix:
         include:
           - name: linux-x86_64
-            os: ubuntu-latest
+            os: ubuntu-24.04  # la ultima con Python 3.9
             target: x86_64
             manylinux: auto
           - name: macos-universal2
-            os: macos-14
+            os: macos-15
             target: universal2-apple-darwin
           - name: windows-x86_64
             os: windows-latest
