@@ -1,7 +1,8 @@
 # API Reference
 
-Referencia de la API pública de `vispyx` (`0.5.0`). Todo lo listado aquí se
-importa directamente desde el paquete raíz:
+Referencia de la API pública de `vispyx` (`0.6.0`). Todo lo listado aquí se
+importa directamente desde el paquete raíz. El subpaquete `vispyx.lidar` se pide
+aparte y tiene su propia página, [lidar.md](./lidar.md):
 
 ```python
 from vispyx import vpx_open, gray_close, kernel_disk, segment_otsu

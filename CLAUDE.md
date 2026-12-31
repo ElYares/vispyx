@@ -1,7 +1,7 @@
 # vispyx
 
 Paquete Python de procesamiento de imágenes con un núcleo de morfología
-matemática **implementado desde cero**. Versión `0.5.0`, estado alpha. Trae un
+matemática **implementado desde cero**. Versión `0.6.0`, estado alpha. Trae un
 backend opcional en Rust (`native/`, distribución aparte `vispyx-native`) que
 acelera las 19 operaciones con resultados idénticos bit a bit.
 
@@ -26,6 +26,7 @@ vispyx/
 ├── preprocessing.py         apply_clahe (OpenCV)
 ├── segmentation.py          segment_otsu (skimage)
 ├── utils.py                 read_grayscale, show_image
+├── lidar/                   nubes de puntos LAS 1.2; no lo carga `import vispyx`
 ├── cli.py                   comando `vispyx`, 21 métodos
 ├── __main__.py              `python -m vispyx`
 └── __init__.py              superficie pública, 28 símbolos
@@ -42,7 +43,7 @@ coincidir con ellos bit a bit, y `test/test_backend_parity.py` lo exige.
 ```bash
 VIRTUAL_ENV=.venv uv pip install -e '.[dev]'    # el .venv es de uv, no trae pip
 cd native && maturin develop --release && cd ..  # el nativo, opcional
-pytest -q            # 1079 con el nativo; sin él, 436 pasan y 6 se saltan
+pytest -q            # 1275 con el nativo; sin él, 648 pasan y 6 se saltan
 VISPYX_BACKEND=python pytest -q                  # la referencia, con el nativo puesto
 vispyx --help
 python native/bench.py                           # Python contra Rust
@@ -68,6 +69,15 @@ el `.so` instalado, no contra el fuente.
 - **Todo error de entrada del CLI sale con código 2** y una línea en stderr.
   `ValueError`/`FileNotFoundError` se convierten con `parser.error`; cualquier
   otra excepción es un bug y sale con traceback, a propósito.
+
+## LiDAR (`vispyx/lidar/`)
+
+- **Ninguna librería que entienda LAS** (`laspy`, `lazrs`, `pdal`...), tampoco en
+  los tests. `test/lidar/las_builder.py` arma los archivos y no importa vispyx
+- `_header.py`, `_formats.py` y `_bits.py` solo interpretan bytes; `_io.py` es lo
+  único que toca disco. API y errores en `docs/lidar.md`
+- Un límite de tamaño se prueba con `monkeypatch` sobre la constante, nunca con el
+  valor real: si la comprobación falla, el test llena la memoria
 
 ## Agregar una operación
 

@@ -9,8 +9,8 @@ pip install -e .[dev]
 pytest -q
 ```
 
-Estado verificado en 0.5.0: **436 pasan y 6 se saltan, ~6 s** sin el backend
-nativo, y **1079 tests, ~10 s** con él instalado (se suman los 622 de paridad y
+Estado verificado en 0.6.0: **648 pasan y 6 se saltan, ~8 s** sin el backend
+nativo, y **1275 tests, ~15 s** con él instalado (se suman los 622 de paridad y
 los del CLI que miden `--backend`). La suite pasa entera en los dos modos:
 `VISPYX_BACKEND=python pytest -q` y `VISPYX_BACKEND=rust pytest -q`; ver
 [native_backend.md](./native_backend.md). El CI corre las tres combinaciones
@@ -91,7 +91,7 @@ Lo que sí queda amarrado:
 - Toda entrada inválida produce `ValueError`, nunca `TypeError` ni `assert`.
 - `vispyx.morphology` debe seguir funcionando como import path: los tests del
   núcleo importan desde la fachada, no desde `morphology_binary`.
-- `vispyx.__version__ == "0.5.0"` está clavado en un test: **subir la versión
+- `vispyx.__version__ == "0.6.0"` está clavado en un test: **subir la versión
   rompe la suite si no se actualiza también ahí**.
 
 ## Lo que cubre `test_cli_main.py`
