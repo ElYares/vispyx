@@ -43,7 +43,11 @@ cada campo es un arreglo:
 | `intensity`, `point_source_id` | `uint16` | todos |
 | `scan_angle_rank` | `int8` | todos |
 | `user_data` | `uint8` | todos |
-| `return_byte`, `classification_byte` | `uint8` | todos; varios valores en bits, sin separar |
+| `return_number`, `number_of_returns` | `uint8`, 0 a 7 | todos |
+| `classification` | `uint8`, 0 a 31 | todos; 2 es suelo |
+| `scan_direction_flag`, `edge_of_flight_line` | `bool` | todos |
+| `synthetic`, `key_point`, `withheld` | `bool` | todos |
+| `return_byte`, `classification_byte` | `uint8` | todos; los bytes originales, sin separar |
 | `gps_time` | `float64` | 1 y 3 |
 | `red`, `green`, `blue` | `uint16` | 2 y 3 |
 | `extra_bytes` | `uint8`, `(puntos, bytes)` | todos; 0 columnas si no hay |
@@ -51,11 +55,30 @@ cada campo es un arreglo:
 - Los arreglos son **de solo lectura**. `x`, `y` y `z` se calculan cada vez que se
   piden, y escribir sobre ese resultado se perdería sin aviso. Usar `.copy()`
 - **`classification_byte` no es la clase**: trae también tres banderas. La clase
-  sola es `nube.classification_byte & 31`
+  sola es `classification`
+
+### Filtrar y modificar
+
+```python
+suelo = nube.classification == 2
+z_del_suelo = nube.z[suelo]
+
+clases = nube.classification.copy()
+clases[nube.z > 500] = 1
+nube.classification = clases
+```
+
+Solo se pueden asignar los ocho campos de bits, desde `return_number` hasta
+`withheld`. Se asigna un entero por punto, o uno solo para todos. Un valor que no
+cabe lanza `ValueError` y no cambia nada: no se recorta. Los demás campos del
+mismo byte se conservan. Cada asignación copia la nube en memoria.
+
+`nube.header` no cambia al asignar: `points_by_return` sigue siendo el del archivo.
 
 ## Errores
 
-Los de `read_header` valen también para `read`. Los tres últimos son solo de `read`.
+Los de `read_header` valen también para `read`. Los seis últimos son de
+`read` y de la nube que devuelve.
 
 | Situación | Excepción |
 |---|---|
@@ -71,3 +94,6 @@ Los de `read_header` valen también para `read`. Los tres últimos son solo de `
 | Registro más corto que su formato | `ValueError`: `invalid point record length ...` |
 | Faltan puntos en el archivo | `ValueError`: `truncated point data: ...` |
 | Se pide un campo que el formato no tiene | `ValueError`: `point format 0 has no gps_time` |
+| Se asigna un valor que no cabe en el campo | `ValueError`: `classification must be between 0 and 31, ...` |
+| Se asigna algo que no son enteros | `ValueError`: `classification must be integers, ...` |
+| Se asigna otra cantidad de valores | `ValueError`: `classification needs a single value or shape ...` |

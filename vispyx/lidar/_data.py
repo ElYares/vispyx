@@ -2,6 +2,8 @@
 
 import numpy as np
 
+from vispyx.lidar._bits import BIT_FIELDS, extract, insert
+
 
 def _raw_field(name, doc):
     """Propiedad que entrega un campo del registro tal como está en el archivo."""
@@ -22,6 +24,40 @@ def _coordinate(axis, name):
     return property(getter, doc=f"Coordenada real, float64: `{name} * escala + offset`.")
 
 
+def _bit_field(name, doc):
+    """Propiedad que separa un campo de su byte, y lo vuelve a empacar al asignarlo."""
+    field = BIT_FIELDS[name]
+
+    def getter(self):
+        values = extract(self._field(field.byte_name), field)
+        values.flags.writeable = False
+        return values
+
+    def setter(self, values):
+        values = _check_integers(name, values, len(self), field.max_value)
+        self._replace(field.byte_name, insert(self._field(field.byte_name), field, values))
+
+    return property(getter, setter, doc=doc)
+
+
+def _check_integers(name, values, count, max_value):
+    """Un entero entre 0 y `max_value` por punto, o uno solo para todos."""
+    values = np.asarray(values)
+    if values.shape not in ((), (count,)):
+        raise ValueError(
+            f"{name} needs a single value or shape ({count},), found shape {values.shape}"
+        )
+    # Una lista vacía llega como float64, y no hay nada que comprobar en ella.
+    if values.size == 0:
+        return values
+    if values.dtype.kind not in "biu":
+        raise ValueError(f"{name} must be integers, found {values.dtype}")
+    for value in (int(values.min()), int(values.max())):
+        if not 0 <= value <= max_value:
+            raise ValueError(f"{name} must be between 0 and {max_value}, found {value}")
+    return values
+
+
 class LasData:
     """
     Una nube de puntos: su header y un arreglo por cada campo.
@@ -29,6 +65,10 @@ class LasData:
     La devuelve `vispyx.lidar.read`. Los arreglos son **de solo lectura**: las
     coordenadas reales se calculan al pedirlas, y escribir sobre ese resultado se
     perdería sin aviso. Para trabajar sobre los valores, usar `.copy()`.
+
+    Los campos de bits (`classification`, `return_number`...) se modifican
+    asignando el arreglo entero, o un solo valor para todos los puntos. El header
+    no cambia al hacerlo: sigue siendo el que declaró el archivo.
 
     `X`, `Y`, `Z` son los enteros del archivo; `x`, `y`, `z`, las coordenadas.
     """
@@ -45,6 +85,14 @@ class LasData:
         if name not in self._records.dtype.names:
             raise ValueError(f"point format {self.header.point_format} has no {name}")
         return self._records[name]
+
+    def _replace(self, name, values):
+        # Se copia en vez de escribir en el lugar para que los arreglos que ya se
+        # entregaron no cambien por detrás.
+        records = self._records.copy()
+        records[name] = values
+        records.flags.writeable = False
+        self._records = records
 
     x = _coordinate(0, "X")
     y = _coordinate(1, "Y")
@@ -63,6 +111,15 @@ class LasData:
     red = _raw_field("red", "Rojo, uint16. Solo en los formatos 2 y 3.")
     green = _raw_field("green", "Verde, uint16. Solo en los formatos 2 y 3.")
     blue = _raw_field("blue", "Azul, uint16. Solo en los formatos 2 y 3.")
+
+    return_number = _bit_field("return_number", "Qué retorno del pulso es, uint8 de 0 a 7.")
+    number_of_returns = _bit_field("number_of_returns", "Retornos del pulso, uint8 de 0 a 7.")
+    scan_direction_flag = _bit_field("scan_direction_flag", "Dirección del espejo, bool.")
+    edge_of_flight_line = _bit_field("edge_of_flight_line", "Último punto de la línea, bool.")
+    classification = _bit_field("classification", "Clase del punto, uint8 de 0 a 31; 2 es suelo.")
+    synthetic = _bit_field("synthetic", "No viene de un pulso láser, bool.")
+    key_point = _bit_field("key_point", "Punto clave del modelo, bool.")
+    withheld = _bit_field("withheld", "Punto que no debería usarse, bool.")
 
     @property
     def extra_bytes(self):
