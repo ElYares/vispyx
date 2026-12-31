@@ -342,6 +342,60 @@ def test_vpx_close_fills_single_pixel_hole_inside_region():
     np.testing.assert_array_equal(result, expected)
 
 
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_gray_subtractions_keep_decimals(dtype):
+    peak = np.full((5, 5), 1.25, dtype=dtype)
+    peak[2, 2] = 3.75
+    only_center = np.zeros((5, 5), dtype=dtype)
+    only_center[2, 2] = 2.5
+    whole_window = np.zeros((5, 5), dtype=dtype)
+    whole_window[1:4, 1:4] = 2.5
+
+    for result, expected in [
+        (gray_tophat(peak), only_center),
+        (gray_blackhat(-peak), only_center),
+        (gray_gradient(peak), whole_window),
+    ]:
+        assert result.dtype == dtype
+        np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize("dtype", [np.uint32, np.int64, np.uint64])
+def test_gray_subtractions_beyond_int32(dtype):
+    image = np.full((5, 5), 5, dtype=dtype)
+    image[2, 2] = 4000000005
+    expected = np.zeros((5, 5), dtype=dtype)
+    expected[2, 2] = 4000000000
+
+    result = gray_tophat(image)
+
+    assert result.dtype == dtype
+    np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize("dtype", [np.uint8, np.float64])
+def test_gray_tophat_is_zero_where_the_opening_exceeds_the_image(dtype):
+    # Con un kernel que no contiene su centro, la apertura puede superar a la imagen.
+    kernel = np.array([[0, 0, 0], [0, 0, 0], [0, 0, 1]], dtype=np.uint8)
+    image = (np.arange(25) * 7 % 25).reshape(5, 5).astype(dtype)
+    opened = gray_open(image, kernel)
+    assert (opened > image).any() and (opened < image).any()
+
+    result = gray_tophat(image, kernel)
+
+    np.testing.assert_array_equal(result, np.where(opened > image, 0, image - opened))
+
+
+def test_gray_subtractions_propagate_nan():
+    image = np.ones((5, 5))
+    image[0, 0] = np.nan
+
+    for operation in (gray_gradient, gray_tophat, gray_blackhat):
+        result = operation(image)
+        assert np.isnan(result[0, 0])
+        assert result[4, 4] == 0
+
+
 def test_vpx_gradient_returns_boundary_of_solid_region():
     image = _to_uint8(
         [
