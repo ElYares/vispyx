@@ -1,8 +1,13 @@
 """Los puntos de una nube LAS, como arreglos de NumPy."""
 
+from dataclasses import replace
+
 import numpy as np
 
 from vispyx.lidar._bits import BIT_FIELDS, extract, insert
+
+INT32_MIN, INT32_MAX = -2**31, 2**31 - 1
+MAX_POINTS = 2**32 - 1  # el conteo del header LAS 1.2 mide 32 bits
 
 
 def _raw_field(name, doc):
@@ -14,14 +19,18 @@ def _raw_field(name, doc):
 
 
 def _coordinate(axis, name):
-    """Propiedad que convierte el entero crudo de un eje en su coordenada real."""
+    """Propiedad que convierte el entero crudo de un eje en su coordenada real, y al revés."""
     def getter(self):
         raw = self._field(name)
         values = raw * self.header.scales[axis] + self.header.offsets[axis]
         values.flags.writeable = False
         return values
 
-    return property(getter, doc=f"Coordenada real, float64: `{name} * escala + offset`.")
+    def setter(self, values):
+        scale, offset = self.header.scales[axis], self.header.offsets[axis]
+        self._replace(name, _to_raw(name.lower(), values, len(self), scale, offset))
+
+    return property(getter, setter, doc=f"Coordenada real, float64: `{name} * escala + offset`.")
 
 
 def _bit_field(name, doc):
@@ -40,13 +49,45 @@ def _bit_field(name, doc):
     return property(getter, setter, doc=doc)
 
 
-def _check_integers(name, values, count, max_value):
-    """Un entero entre 0 y `max_value` por punto, o uno solo para todos."""
+def _check_shape(name, values, count):
+    """Un valor por punto, o uno solo para todos."""
     values = np.asarray(values)
     if values.shape not in ((), (count,)):
         raise ValueError(
             f"{name} needs a single value or shape ({count},), found shape {values.shape}"
         )
+    return values
+
+
+def _to_raw(name, values, count, scale, offset):
+    """
+    Los enteros que mejor aproximan esas coordenadas.
+
+    Se redondea al más cercano: truncar movería toda la nube hacia un lado.
+    """
+    values = _check_shape(name, values, count)
+    if values.dtype.kind not in "iuf":
+        raise ValueError(f"{name} must be numbers, found {values.dtype}")
+    values = values.astype(np.float64)
+    if not np.isfinite(values).all():
+        raise ValueError(f"{name} must be finite")
+    if scale == 0:
+        raise ValueError(f"{name} cannot be stored: its scale is 0")
+    # Un desborde de float64 da infinito, y la comparación de abajo lo rechaza.
+    with np.errstate(over="ignore", invalid="ignore"):
+        raw = np.rint((values - offset) / scale)
+    fits = (raw >= INT32_MIN) & (raw <= INT32_MAX)
+    if not fits.all():
+        raise ValueError(
+            f"{name} value {values[~fits].flat[0]} does not fit "
+            f"with scale {scale} and offset {offset}"
+        )
+    return raw.astype(np.int32)
+
+
+def _check_integers(name, values, count, max_value):
+    """Un entero entre 0 y `max_value` por punto, o uno solo para todos."""
+    values = _check_shape(name, values, count)
     # Una lista vacía llega como float64, y no hay nada que comprobar en ella.
     if values.size == 0:
         return values
@@ -66,25 +107,73 @@ class LasData:
     coordenadas reales se calculan al pedirlas, y escribir sobre ese resultado se
     perdería sin aviso. Para trabajar sobre los valores, usar `.copy()`.
 
-    Los campos de bits (`classification`, `return_number`...) se modifican
-    asignando el arreglo entero, o un solo valor para todos los puntos. El header
-    no cambia al hacerlo: sigue siendo el que declaró el archivo.
+    Las coordenadas `x`, `y`, `z` y los campos de bits (`classification`,
+    `return_number`...) se modifican asignando el arreglo entero, o un solo valor
+    para todos los puntos. El header no cambia al hacerlo: sigue siendo el que
+    declaró el archivo, y `vispyx.lidar.write` lo pone al día al guardar.
+
+    `nube[mascara]` da una nube nueva con solo esos puntos.
 
     `X`, `Y`, `Z` son los enteros del archivo; `x`, `y`, `z`, las coordenadas.
     """
 
-    def __init__(self, header, records):
-        self.header = header
+    def __init__(self, header, records, trailing=b""):
+        self._header = header
         self._records = records.view()
         self._records.flags.writeable = False
+        # Lo que el archivo traía después del último punto.
+        self._trailing = trailing
+
+    @property
+    def header(self):
+        """El `LasHeader` del archivo. No se reasigna: da sentido a los registros."""
+        return self._header
 
     def __len__(self):
         return len(self._records)
+
+    def __getitem__(self, key):
+        """
+        Una nube nueva con parte de los puntos.
+
+        :param key: Un slice, una máscara booleana o un arreglo de posiciones.
+        :raises ValueError: si `key` es de otro tipo, como una posición suelta.
+        :raises IndexError: si la máscara mide otra cosa o una posición no existe.
+        """
+        if not isinstance(key, slice):
+            key = np.asarray(key)
+            if key.ndim != 1 or key.dtype.kind not in "biu":
+                raise ValueError("a cloud is indexed with a slice, a mask or an array of positions")
+        return LasData(self._header, self._records[key], self._trailing)
 
     def _field(self, name):
         if name not in self._records.dtype.names:
             raise ValueError(f"point format {self.header.point_format} has no {name}")
         return self._records[name]
+
+    def _current_header(self):
+        """El header con los conteos y los límites que tienen los puntos ahora."""
+        if len(self) > MAX_POINTS:
+            raise ValueError(f"LAS 1.2 holds at most {MAX_POINTS} points, found {len(self)}")
+        # El header solo cuenta los retornos 1 a 5.
+        by_return = np.bincount(self.return_number, minlength=6)[1:6]
+        bounds = [self._bounds(axis, name) for axis, name in enumerate("XYZ")]
+        return replace(
+            self._header,
+            point_count=len(self),
+            points_by_return=tuple(int(count) for count in by_return),
+            mins=tuple(low for low, _ in bounds),
+            maxs=tuple(high for _, high in bounds),
+        )
+
+    def _bounds(self, axis, name):
+        if len(self) == 0:
+            return 0.0, 0.0
+        raw = self._field(name)
+        scale, offset = self._header.scales[axis], self._header.offsets[axis]
+        # Con una escala negativa, el entero menor da la coordenada mayor.
+        ends = [int(end) * scale + offset for end in (raw.min(), raw.max())]
+        return min(ends), max(ends)
 
     def _replace(self, name, values):
         # Se copia en vez de escribir en el lugar para que los arreglos que ya se

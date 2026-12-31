@@ -1,10 +1,10 @@
 # LiDAR: archivos LAS
 
-`vispyx.lidar` lee nubes de puntos en formato LAS. Está escrito desde cero: los
+`vispyx.lidar` lee y escribe nubes de puntos en formato LAS. Está escrito desde cero: los
 bytes se interpretan con `struct`, sin ninguna librería que entienda LAS.
 
-Hoy lee archivos **LAS 1.2** con formato de punto 0, 1, 2 o 3. Todavía no escribe
-y no abre LAZ.
+Hoy trabaja con archivos **LAS 1.2** con formato de punto 0, 1, 2 o 3. Todavía no
+abre LAZ, y una nube siempre parte de un archivo leído: no se crea desde cero.
 
 ```python
 from vispyx import lidar
@@ -14,6 +14,9 @@ len(nube)              # 1065
 nube.x, nube.y, nube.z # coordenadas reales, float64
 nube.intensity         # uint16
 nube.header.scales     # (0.01, 0.01, 0.01)
+
+suelo = nube[nube.classification == 2]
+lidar.write("suelo.las", suelo)
 ```
 
 `import vispyx` no carga este subpaquete: hay que pedirlo.
@@ -60,25 +63,44 @@ cada campo es un arreglo:
 ### Filtrar y modificar
 
 ```python
-suelo = nube.classification == 2
-z_del_suelo = nube.z[suelo]
+suelo = nube[nube.classification == 2]   # nube nueva
+
+nube.z = nube.z - 2.5                    # baja todo 2.5 m
 
 clases = nube.classification.copy()
 clases[nube.z > 500] = 1
 nube.classification = clases
 ```
 
-Solo se pueden asignar los ocho campos de bits, desde `return_number` hasta
-`withheld`. Se asigna un entero por punto, o uno solo para todos. Un valor que no
-cabe lanza `ValueError` y no cambia nada: no se recorta. Los demás campos del
-mismo byte se conservan. Cada asignación copia la nube en memoria.
+Una nube se filtra con un slice, una máscara o un arreglo de posiciones.
 
-`nube.header` no cambia al asignar: `points_by_return` sigue siendo el del archivo.
+Se pueden asignar `x`, `y`, `z` y los ocho campos de bits, desde `return_number`
+hasta `withheld`: un valor por punto, o uno solo para todos. Un valor que no cabe
+lanza `ValueError` y no cambia nada: no se recorta. Los demás campos del mismo
+byte se conservan. Cada asignación copia la nube en memoria.
+
+Las coordenadas se guardan como enteros, así que se redondean al paso de la
+escala: con escala 0.01, el error es de medio centésimo como máximo.
+
+`nube.header` no cambia al filtrar ni al asignar: sigue siendo el del archivo leído.
+
+## `write(path, nube)`
+
+Guarda la nube, y reemplaza el archivo si ya existe.
+
+- El número de puntos, los puntos por retorno, los mínimos y los máximos se
+  recalculan. Lo demás sale como se leyó: VLRs, bytes extra, relleno, fecha,
+  software y los bytes tras el último punto
+- Si se guarda sin cambios, el resultado es idéntico byte a byte, siempre que el
+  header original coincidiera con sus puntos. Si no coincidía, sale corregido
+- `points_by_return` solo cuenta los retornos 1 a 5. Sin puntos, los mínimos y los
+  máximos quedan en 0
+- Si la escritura falla, el archivo que hubiera en `path` queda intacto
 
 ## Errores
 
-Los de `read_header` valen también para `read`. Los seis últimos son de
-`read` y de la nube que devuelve.
+Los de `read_header` valen también para `read`. El resto, desde
+«Registro más corto», son de `read`, de la nube que devuelve y de `write`.
 
 | Situación | Excepción |
 |---|---|
@@ -97,3 +119,9 @@ Los de `read_header` valen también para `read`. Los seis últimos son de
 | Se asigna un valor que no cabe en el campo | `ValueError`: `classification must be between 0 and 31, ...` |
 | Se asigna algo que no son enteros | `ValueError`: `classification must be integers, ...` |
 | Se asigna otra cantidad de valores | `ValueError`: `classification needs a single value or shape ...` |
+| Coordenada `NaN` o infinita | `ValueError`: `x must be finite` |
+| Coordenada que no cabe en 32 bits con esa escala | `ValueError`: `x value ... does not fit ...` |
+| Se asigna una coordenada con escala 0 | `ValueError`: `x cannot be stored: its scale is 0` |
+| Se indexa la nube con otra cosa | `ValueError`: `a cloud is indexed with ...` |
+| La máscara mide otra cosa, o la posición no existe | `IndexError` |
+| No se puede escribir en la carpeta | `OSError` |

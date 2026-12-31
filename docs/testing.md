@@ -45,6 +45,7 @@ esas dependencias **ningún** archivo de test llega siquiera a colectarse.
 | `lidar/test_header.py` | 31 | el header LAS 1.2 y sus VLRs contra bytes armados por `lidar/las_builder.py`, que no importa nada de `vispyx`; archivos corruptos y truncados; que los puntos no se carguen |
 | `lidar/test_points.py` | 28 | los puntos LAS, formatos 0 a 3: valor y dtype de cada campo, coordenadas reales, bytes extra, puntos truncados y arreglos de solo lectura |
 | `lidar/test_bits.py` | 60 | los ocho campos de bits, con los 256 valores de cada byte: leerlos, asignarlos sin tocar los vecinos, y rechazar lo que no cabe |
+| `lidar/test_write.py` | 43 | guardar nubes LAS: ida y vuelta byte a byte, coordenadas nuevas, filtrado, y que un fallo a la mitad deje intacto el destino |
 | `test_backend_parity.py` | 622 | paridad exacta entre los dos motores: binario, grayscale, Zhang-Suen y van Herk, los ocho dtypes enteros, y que el GIL se suelte; se salta si el nativo no está instalado, salvo con `VISPYX_BACKEND=rust`, donde falla |
 
 ## Qué se verifica de verdad

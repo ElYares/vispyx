@@ -1,12 +1,20 @@
 """Lo único de `vispyx.lidar` que toca el disco."""
 
 import os
+import shutil
+import uuid
 
 import numpy as np
 
 from vispyx.lidar._data import LasData
 from vispyx.lidar._formats import record_dtype
-from vispyx.lidar._header import HEADER_SIZE, check_fixed_header, offset_to_points, parse_header
+from vispyx.lidar._header import (
+    HEADER_SIZE,
+    check_fixed_header,
+    offset_to_points,
+    pack_header,
+    parse_header,
+)
 
 
 def read_header(path):
@@ -37,7 +45,41 @@ def read(path):
     """
     with open(path, "rb") as file:
         header = _read_header(file)
-        return LasData(header, _read_records(file, header))
+        records = _read_records(file, header)
+        return LasData(header, records, trailing=file.read())
+
+
+def write(path, las):
+    """
+    Guarda una nube como archivo LAS 1.2.
+
+    El número de puntos, los puntos por retorno, los mínimos y los máximos se
+    recalculan; el resto del header y los VLRs salen como se leyeron.
+
+    Si algo falla a la mitad, lo que hubiera en `path` queda intacto: se escribe
+    en un archivo temporal de la misma carpeta, y solo al final toma su lugar.
+
+    :param path: Ruta de destino. Si ya existe, se reemplaza.
+    :param las: `LasData`.
+    :raises ValueError: si hay más puntos de los que admite LAS 1.2.
+    :raises OSError: si no se puede escribir en esa carpeta.
+    """
+    header = pack_header(las._current_header())
+    # Si es un enlace, se reemplaza el archivo al que apunta y no el enlace.
+    target = os.path.realpath(path)
+    temporary = f"{target}.{uuid.uuid4().hex}.tmp"
+    try:
+        with open(temporary, "xb") as file:
+            file.write(header)
+            file.write(las._records.tobytes())
+            file.write(las._trailing)
+        if os.path.exists(target):
+            shutil.copymode(target, temporary)
+        os.replace(temporary, target)
+    except BaseException:
+        if os.path.exists(temporary):
+            os.remove(temporary)
+        raise
 
 
 def _read_header(file):

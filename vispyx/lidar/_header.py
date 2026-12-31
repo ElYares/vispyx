@@ -1,4 +1,4 @@
-"""El header de un archivo LAS 1.2 y sus VLRs: de bytes a objetos.
+"""El header de un archivo LAS 1.2 y sus VLRs: de bytes a objetos, y de vuelta.
 
 Este módulo no abre archivos, solo interpreta bytes; el disco es asunto de
 `_io.py`. Todo en LAS es little-endian y sin relleno entre campos, y por eso
@@ -206,6 +206,31 @@ def parse_header(data):
         extra_header=data[HEADER_SIZE:header_size],
         vlr_padding=data[vlrs_end:points_start],
     )
+
+
+def pack_header(header):
+    """
+    Los bytes del header y de todo lo que va antes del primer punto.
+
+    Es la inversa exacta de `parse_header`.
+    """
+    # El archivo alterna máximo y mínimo por eje, y el máximo va primero.
+    bounds = [value for pair in zip(header.maxs, header.mins) for value in pair]
+    fixed = HEADER_STRUCT.pack(
+        SIGNATURE, header.file_source_id, header.global_encoding, header.project_id,
+        *header.version, header.system_identifier_raw, header.generating_software_raw,
+        header.creation_day, header.creation_year, header.header_size,
+        header.offset_to_points, len(header.vlrs), header.point_format,
+        header.point_record_length, header.point_count, *header.points_by_return,
+        *header.scales, *header.offsets, *bounds
+    )
+    vlrs = [
+        VLR_STRUCT.pack(
+            vlr.reserved, vlr.user_id_raw, vlr.record_id, len(vlr.data), vlr.description_raw
+        ) + vlr.data
+        for vlr in header.vlrs
+    ]
+    return b"".join([fixed, header.extra_header, *vlrs, header.vlr_padding])
 
 
 def _check_point_format(point_format):
