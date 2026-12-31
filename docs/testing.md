@@ -42,6 +42,7 @@ esas dependencias **ningún** archivo de test llega siquiera a colectarse.
 | `test_kernels.py` | 6 | forma exacta de los cuatro generadores |
 | `test_cli.py` | 3 | las tres `run_*` que no encajan en el molde, con I/O real |
 | `test_preprocessing.py` | 25 | qué hace `apply_clahe`, sus parámetros y su validación, incluida la grilla |
+| `lidar/test_header.py` | 31 | el header LAS 1.2 y sus VLRs contra bytes armados por `lidar/las_builder.py`, que no importa nada de `vispyx`; archivos corruptos y truncados; que los puntos no se carguen |
 | `test_backend_parity.py` | 622 | paridad exacta entre los dos motores: binario, grayscale, Zhang-Suen y van Herk, los ocho dtypes enteros, y que el GIL se suelte; se salta si el nativo no está instalado, salvo con `VISPYX_BACKEND=rust`, donde falla |
 
 ## Qué se verifica de verdad
