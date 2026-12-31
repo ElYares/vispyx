@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from las_builder import build_cloud, build_point
 
-from vispyx import gray_open, kernel_square, lidar
+from vispyx import gray_open, gray_tophat, kernel_square, lidar
 from vispyx.lidar import _raster
 
 NAN = np.nan
@@ -165,3 +165,4 @@ def test_opening_separates_a_building_from_the_ground(cloud):
     expected[4:7, 4:7] = 7.5
     np.testing.assert_array_equal(heights, ground)
     np.testing.assert_array_equal(above_ground, expected)
+    np.testing.assert_array_equal(gray_tophat(heights, kernel_square(5)), expected)

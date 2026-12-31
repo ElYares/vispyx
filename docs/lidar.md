@@ -106,17 +106,14 @@ nube = lidar.read("nube.las")
 alturas = lidar.fill_gaps(lidar.height_map(nube, cell_size=1.0))
 
 suelo = gray_open(alturas, kernel_square(21))
-sobre_el_suelo = alturas - suelo      # edificios y árboles
+sobre_el_suelo = alturas - suelo      # edificios y árboles; igual que gray_tophat
 ```
 
 El kernel tiene que ser más ancho que el edificio más ancho, medido en celdas. En
 terreno inclinado, un kernel grande también recorta el suelo.
 
-**Para esta resta no uses `gray_tophat`**: convierte a enteros antes de restar, y
-con alturas de 3.9 y 1.2 da 2.0 en vez de 2.7. `gray_blackhat` y `gray_gradient`
-hacen lo mismo. `gray_erode`, `gray_dilate`, `gray_open` y `gray_close` sí
-conservan los decimales, aunque con `float64` corren en Python y no en Rust, así
-que un mapa grande tarda.
+Las operaciones `gray_*` conservan los decimales, pero con `float64` corren en
+Python y no en Rust, así que un mapa grande tarda.
 
 ### `height_map(nube, cell_size, statistic="max")`
 
